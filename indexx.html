@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fiyat Listesi</title>
+<style>
+  :root{--b:#1d4ed8;--bg:#f3f4f6;--card:#fff;--tx:#111827;--mut:#6b7280;--red:#dc2626}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:17px}
+  header{position:sticky;top:0;z-index:5;background:var(--b);color:#fff;padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+  .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .top h1{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ib{font-size:22px!important;padding:5px 11px!important;line-height:1}
+  .ib.act{background:#fff!important;color:var(--b)!important}
+  #side{position:fixed;left:0;bottom:0;width:150px;background:#fff;border-right:1px solid #e5e7eb;overflow-y:auto;transform:translateX(-100%);transition:transform .2s;z-index:4;padding:6px 0 90px}
+  body.side #side{transform:none}
+  body.side main{margin-left:150px}
+  #side button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;font-size:14px;color:var(--tx);border-left:4px solid transparent;line-height:1.25}
+  #side button.act{background:#eff6ff;border-left-color:var(--b);color:var(--b);font-weight:600}
+  #side button small{color:var(--mut);font-weight:400}
+  #side .ed{color:var(--b);font-size:13px;border-top:1px solid #e5e7eb;margin-top:6px}
+  .curcat{font-size:13px;opacity:.9;margin-top:6px}
+  .top button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:7px 11px;font-size:15px}
+  .sbox{display:flex;gap:8px}
+  .sbox input{flex:1;font-size:18px;padding:12px 14px;border-radius:12px;border:0;outline:none;min-width:0}
+  .mic{width:52px;border-radius:12px;border:0;background:#fff;font-size:24px}
+  .mic.on{background:#fecaca;animation:p 1s infinite}
+  @keyframes p{50%{transform:scale(.92)}}
+  main{padding:10px 10px 100px;transition:margin-left .2s}
+  .cat{margin:14px 4px 6px;font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  .it{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);padding:12px 14px;border-radius:12px;margin-bottom:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .it .n{font-weight:500}
+  .it .nt{font-size:13px;color:var(--mut);margin-top:2px}
+  .it .p{font-weight:700;font-size:18px;color:var(--b);white-space:nowrap;text-align:right}
+  .it .c{font-size:12px;color:var(--mut)}
+  .empty{text-align:center;color:var(--mut);margin-top:40px}
+  .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--b);color:#fff;font-size:32px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
+  .ov.show{display:flex}
+  .sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+  .sheet h2{margin:0 0 12px;font-size:19px}
+  label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+  .sheet input,.sheet select{width:100%;font-size:17px;padding:11px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+  .row{display:flex;gap:8px;margin-top:16px}
+  .row button,.btn{flex:1;font-size:16px;padding:13px;border-radius:12px;border:0;background:#e5e7eb}
+  .pri{background:var(--b)!important;color:#fff}
+  .del{background:#fee2e2!important;color:var(--red)}
+  .mrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+  .mrow input{flex:1}
+  .mrow button{border:0;border-radius:10px;padding:10px 12px;background:#fee2e2;color:var(--red);font-size:15px}
+  .menu button{display:block;width:100%;text-align:left;margin-bottom:8px}
+  .hint{font-size:13px;color:var(--mut);margin-top:6px}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:.3s;pointer-events:none;z-index:30}
+  .toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><button id="sideBtn" class="ib" title="Kategoriler">☰</button><h1>📋 Fiyat Listesi</h1><button id="menuBtn" class="ib" title="Ayarlar">⚙️</button></div>
+  <div class="sbox">
+    <input id="q" type="search" placeholder="Ürün ara… (örn: 3 lt, köpük)" autocomplete="off">
+    <button class="mic" id="mic" title="Sesli ara">🎤</button>
+  </div>
+  <div class="curcat" id="curcat"></div>
+</header>
+<nav id="side"></nav>
+<main id="list"></main>
+<button class="fab" id="add">+</button>
+
+<!-- Ürün düzenle -->
+<div class="ov" id="ovItem"><div class="sheet">
+  <h2 id="itTitle">Ürün</h2>
+  <label>Ürün adı</label><input id="fName">
+  <label>Fiyat</label><input id="fPrice" placeholder="örn: 250 veya 290+KDV">
+  <label>Not (isteğe bağlı)</label><input id="fNote" placeholder="örn: tane 3, koli 750">
+  <label>Kategori</label><select id="fCat"></select>
+  <div class="row"><button id="itDel" class="del">Sil</button><button id="itCancel">Vazgeç</button><button id="itSave" class="pri">Kaydet</button></div>
+</div></div>
+
+<!-- Menü -->
+<div class="ov" id="ovMenu"><div class="sheet menu">
+  <h2>Ayarlar</h2>
+  <button class="btn" id="mCats">🗂️ Kategorileri düzenle</button>
+  <button class="btn pri" id="mShare">📤 Güncel listeyi gönder (link)</button>
+  <button class="btn" id="mShareFile">📄 Dosya olarak gönder</button>
+  <button class="btn" id="mImport">📥 Dosyadan liste yükle</button>
+  <button class="btn" id="mReset">↩️ Fabrika listesine dön</button>
+  <p class="hint">Değişiklikler bu telefonda saklanır. Fiyatları değiştirdikten sonra “Güncel listeyi gönder” ile linki WhatsApp grubuna atın. Linke dokunan herkesin listesi güncellenir.</p>
+  <div class="row"><button id="mClose">Kapat</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div></div>
+
+<!-- Kategoriler -->
+<div class="ov" id="ovCats"><div class="sheet">
+  <h2>Kategoriler</h2>
+  <div id="catRows"></div>
+  <div class="mrow"><input id="newCat" placeholder="Yeni kategori adı"><button id="addCat" style="background:#dbeafe;color:#1d4ed8">Ekle</button></div>
+  <p class="hint">Kategori silinirse içindeki ürünler “Diğer”e taşınır.</p>
+  <div class="row"><button id="catClose" class="pri">Tamam</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SEED = `
+# Raf Ürünleri
+Karton Garbo | 3 | tane · paket 75 · işyeri 60
+Patpat naylon | 375
+Palet streç | 225
+Kaşıklı set | 250
+1000'li Golos | 375
+100'lü Golos | 90
+Bone | 75
+Kolluk | 90
+Klips | 125
+Rulo sofra | 135
+Şeytan çatalı | 150
+Karper kağıdı | 150
+İp (kg) | 300
+Lastik (kg) | 350
+A4 kağıt | 170
+Sup kase | 85 | tane 1
+Sup kapak | 100
+250 pr kase | 80
+500 pr kase | 125
+1000 pr kase | 175
+20 cc sos kabı | 60
+30 cc sos kabı | 75
+50 cc sos kabı | 90
+80 cc sos kabı | 120
+Pos rulosu | 75
+B. Sayar fişi | 250
+45 cm streç | 175
+Streç tahtası | 140
+Hasır kaşık | 40
+# Poşet
+Poşet | 85
+Naylon | 180
+Düz jelatin | 250-300
+Bantlı jelatin | 300
+Plos kağıt | 250
+Kasa poşeti | 190
+Yeşil poşet | 100
+Gri taşıma poşeti (kg) | 100 | tane 25
+Kalın siyah | 100
+Dürüm naylonu | 100
+Kaplan küçük | 80
+Kaplan orta | 120
+Elpo küçük | 70
+Elpo orta | 100
+Rulo poşet | 70 | eski 80
+B. Rulo | 90
+# Takviyeli Siyah Poşet
+Takviyeli siyah 2 no | 60
+Takviyeli siyah 3 no | 90
+Takviyeli siyah 4 no | 110
+Takviyeli siyah 5 no | 175
+Takviyeli siyah 6 no | 225
+# Resimli Poşet
+Resimli 2 no | 80
+Resimli 3 no | 115
+Resimli 4 no | 150
+Resimli 5 no | 200
+Resimli 6 no | 285
+# 100'lü / 500'lü
+100'lü 0 no | 60
+100'lü 1 no | 75
+100'lü 2 no | 95
+500'lü 0 no | 200
+500'lü 1 no | 225
+500'lü 2 no | 250
+# Bardak
+2,5 oz bardak | 30
+4 oz bardak | 30
+7 oz bardak | 30
+8 oz bardak | 60
+12 oz bardak | 75 | 40'lı 75 · 50'li 95
+Plastik bardak | 30
+250 cc bardak | 40
+# Alüminyum
+Sütlaç kabı | 200
+350 pr alüminyum | 325
+500 pr alüminyum | 375
+750 pr alüminyum | 425
+1000 pr alüminyum | 500
+Üç göz alüminyum | 700
+İki göz alüminyum | 700
+Sufle kabı | 400
+B. Alüminyum tepsi | 35
+O. Alüminyum tepsi | 25
+400 pr folyo | 140
+1000 pr folyo | 390
+5 mt folyo | 50
+# Köpük
+K. Yuvarlak köpük | 135
+O. Yuvarlak köpük | 175
+B. Yuvarlak köpük | 225
+K. Kare köpük | 200+25
+O. Kare köpük | 300+25
+B. Kare köpük | 300+25
+Kapaklılar | 350
+Üç göz köpük | 400 | (350)
+Beş göz köpük | 400
+K. Turuncu | 290
+O. Turuncu | 380
+B. Turuncu | 350
+# Kağıt
+Sülfit | 95
+Normal kağıt | 55-60
+Nerpiz | 290+KDV
+Dispenser | 210+KDV
+Z havlu | 225+KDV
+Cimri | 375
+G. Katlama | 375
+Yağlı kağıt | 250-300
+Popça | 95 | kg · koli 750
+Kalıp kartonu | 30
+Islak mendil | 400
+# Hediye Paketi
+Hediye pk 7x9 | 55
+Hediye pk 11x12 | 90
+Hediye pk 12x17 | 100
+Hediye pk 15x25 | 160
+Hediye pk 17x25 | 175
+Hediye pk 20x25 | 200
+Hediye pk 20x35 | 225
+Hediye pk 30x35 | 250
+Hediye pk 30x40 | 350
+Hediye pk 35x50 | 375
+Hediye pk 40x60 | 500
+Hediye pk 70x100 düz | 550
+Hediye pk 50x70 düz | 530
+# Waffle (50 adet)
+Waffle 500 pr | 250
+Waffle 750 pr | 300
+Waffle 1000 pr | 400
+# Mikrodalga (50 adet)
+Mikrodalga 500 pr + kapak | 300
+Mikrodalga 1000 pr + kapak | 375
+Mikrodalga iki göz + kapak | 375
+Mikrodalga üç göz + kapak | 375
+# Toprak
+3 lt toprak | 30
+10 lt toprak | 65
+20 lt toprak | 100
+Orkide toprağı | 50
+# Tül Kese
+Tül kese 10x12 | 2,5
+Tül kese 11x16 | 3
+Tül kese 17x23 | 5
+Tül kese 20x30 | 7
+Tül kese 28x35 | 9
+Tül kese yuvarlak | 200
+Tül kese dantelli | 9
+# Turşu Bidonu
+1 lt turşu bidonu | 30
+2 lt turşu bidonu | 45
+5 lt turşu bidonu | 50
+10 lt turşu bidonu | 70
+20 lt turşu bidonu | 100
+B. Kapak (bidon) | 7,5
+Bidon sepeti | 5
+Sarı kapak | 17,5
+K. renk kapak | 15
+# Kavanoz
+1 lt kavanoz | 18
+660 kavanoz | 13,5 | kapak 3
+425 kavanoz | 12 | kapak 3
+330 kavanoz | 11 | kapak 3
+225 kavanoz | 12 | kapak 3
+2 lt kavanoz | 75
+3 lt kavanoz | 100
+5 lt kavanoz | 150
+# Baharat
+Şaçça | 250
+İpek biber | 350
+Az yağlı | 300
+Sumak | 250
+Kimyon | 250
+Karabiber | 500
+Nar ekşisi | 85
+# Top
+Futbol topu | 135
+Voleybol topu | 140
+Futbol topu işli | 250
+Plastik top | 45
+Gökkuşağı top | 50
+Pilates topu | 125
+Hayvan top | 350
+Hentbol topu | 100
+Basket topu | 250
+# Tabure
+K. Düz tabure | 125
+B. Düz tabure | 150
+K. Katlanır tabure | 125
+B. Katlanır tabure | 200
+Banyo taburesi | 165
+Çocuk klozet | 150
+Çocuk koltuğu | 150
+# Mangal / Şiş
+İnce şiş | 15
+Adana şiş | 35
+Yelpaze | 25
+K. Izgara | 100
+B. Izgara | 125
+# Saksı Altı
+Saksı altı 0 no | 7,5
+Saksı altı 1 no | 10
+Saksı altı 2 no | 20
+Saksı altı 3 no | 30
+Saksı altı 4 no | 40
+Saksı altı 5 no | 50
+# Pasta Altı Strafor 10 cm
+Strafor 10 cm 14 | 70
+Strafor 10 cm 16 | 100
+Strafor 10 cm 18 | 110
+Strafor 10 cm 20 | 120
+Strafor 10 cm 22 | 135
+Strafor 10 cm 24 | 150
+Strafor 10 cm 26 | 175
+Strafor 10 cm 28 | 190
+Strafor 10 cm 30 | 200
+Strafor 10 cm 32 | 220
+Strafor 10 cm 34 | 230
+Strafor 10 cm 36 | 250
+Strafor 10 cm 38 | 290
+Strafor 10 cm 40 | 300
+Strafor piramit | 380 | nakitte %10 iskonto olabilir
+# Pasta Altı Strafor 3 cm
+Strafor 3 cm 14 | 30
+Strafor 3 cm 16 | 40
+Strafor 3 cm 18 | 45
+Strafor 3 cm 20 | 55
+Strafor 3 cm 22 | 60
+Strafor 3 cm 24 | 70
+Strafor 3 cm 26 | 80
+Strafor 3 cm 28 | 90
+Strafor 3 cm 30 | 100
+Strafor 3 cm 32 | 110
+Strafor 3 cm 34 | 120
+Strafor 3 cm 36 | 140
+Strafor 3 cm 38 | 160
+Strafor 3 cm 40 | 170
+# Pasta Altı Kare Karton
+Kare karton 10x10 | 6
+Kare karton 20x20 | 30
+Kare karton 25x25 | 40
+Kare karton 30x30 | 50
+Kare karton 34x34 | 60
+Kare karton 34x40 | 70
+Kare karton 38x45 | 80
+Kare karton 25x35 | 60
+# Pasta Altı Yuvarlak Karton
+Yuvarlak karton 9 cm | 8
+Yuvarlak karton 11 cm | 10
+Yuvarlak karton 18 cm | 12,5
+Yuvarlak karton 20 cm | 15
+Yuvarlak karton 22 cm | 20
+Yuvarlak karton 24 cm | 22,5
+Yuvarlak karton 26 cm | 25
+Yuvarlak karton 28 cm | 30
+Yuvarlak karton 30 cm | 35
+Yuvarlak karton 34 cm | 40
+# Pasta Kutusu
+Pasta kutusu 18x18x11 | 25
+Pasta kutusu 25x25x11 | 50
+Pasta kutusu 28x28x13 | 75
+Pasta kutusu 25x25x20 | 50
+Pasta kutusu 35x45x12 | 85
+Pasta kutusu 35x35x20 | 90
+Pasta kutusu 30x30x20 | 75
+Pasta kutusu 35x45x20 | 85
+Pasta kutusu lacivert desenli 35x45x11 | 70
+# Pasta Süsleri
+Fiyonk küçük | 50
+Fiyonk büyük | 75
+Pasta süsü | 70
+Strafor top 2 cm | 2,5
+Strafor top 3 cm | 5
+Strafor top 4 cm | 7,5
+Strafor top 5 cm | 10
+Strafor top 6 cm | 15
+Strafor top 8 cm | 30
+Strafor top 10 cm | 40
+Strafor top 12 cm | 45
+Üçgen külah küçük | 75
+Üçgen külah büyük | 100
+Kare külah sade | 50
+Kare külah varaklı | 85
+Kare külah gold-gümüş | 85
+# Diğer
+İbrik | 130
+İnce silikon | 5
+Kalın silikon | 10
+Asker seti | 250
+Gelin duvağı | 250
+330 pet şişe | 375+KDV
+`;
+
+const KEY='fiyatListesi_v1';
+let db, curCat='__all', editId=null;
+const $=s=>document.getElementById(s);
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+function parseSeed(){
+  const cats=[],items=[];let c=null;
+  SEED.trim().split('\n').forEach(l=>{
+    l=l.trim(); if(!l) return;
+    if(l.startsWith('#')){c={id:uid(),name:l.slice(1).trim()};cats.push(c);return;}
+    const [name,price='',note='']=l.split('|').map(s=>s.trim());
+    items.push({id:uid(),cat:c.id,name,price,note});
+  });
+  return {cats,items,updated:Date.now()};
+}
+function load(){try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!db||!db.items) {db=parseSeed();save();}}
+function save(){db.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}
+
+// Türkçe-duyarsız arama
+const MAP={'ı':'i','İ':'i','ş':'s','ğ':'g','ü':'u','ö':'o','ç':'c','â':'a','î':'i','û':'u'};
+function norm(s){return (s||'').toLocaleLowerCase('tr').replace(/[ıİşğüöçâîû]/g,ch=>MAP[ch]||ch).replace(/,/g,'.').replace(/[^a-z0-9.+x%' ]/g,' ').replace(/\s+/g,' ').trim()}
+const SYN=[[/\blitre(lik)?\b/g,'lt'],[/\blitrelik\b/g,'lt'],[/\bnumara(li)?\b/g,'no'],[/\bsantim(etre)?\b/g,'cm'],[/\bmetre\b/g,'mt'],[/\bkilo(gram)?\b/g,'kg'],[/\bons\b/g,'oz'],[/\bcarpi\b/g,'x'],[/(\d)\s*x\s*(\d)/g,'$1x$2'],[/\bbuyuk\b/g,'b'],[/\bkucuk\b/g,'k'],[/\borta\b/g,'o'],[/\bfiyati?\b/g,''],[/\bne kadar\b/g,''],[/\bkac para\b/g,''],[/\bkac lira\b/g,'']];
+const NUMW={sifir:0,bir:1,iki:2,uc:3,dort:4,bes:5,alti:6,yedi:7,sekiz:8,dokuz:9,on:10,yirmi:20,otuz:30,kirk:40,elli:50,yuz:100,bin:1000};
+function prepQuery(q){
+  q=norm(q);
+  SYN.forEach(([r,v])=>q=q.replace(r,v));
+  return q.split(' ').filter(Boolean);
+}
+function hay(it){
+  const c=db.cats.find(c=>c.id===it.cat);
+  let h=norm(it.name+' '+(it.note||'')+' '+(c?c.name:''));
+  SYN.forEach(([r,v])=>{ if(!/fiyat|kadar|kac/.test(r.source)) h=h.replace(r,v)});
+  // kısaltmaları açılmış haliyle de ekle
+  return ' '+h+' '+h.replace(/\bk\b/g,'kucuk').replace(/\bb\b/g,'buyuk').replace(/\bo\b/g,'orta')+' ';
+}
+function tokMatch(h,t){
+  const numRe=n=>new RegExp('(^|[^0-9.,])'+n+'([^0-9]|$)');
+  if(/^\d+$/.test(t)) return numRe(t).test(h);           // "3" sadece 3'ü bulur, 30'u değil
+  if(t in NUMW && numRe(NUMW[t]).test(h)) return true;    // "üç" → 3
+  if(t.length<=2) return new RegExp('(^|[^a-z])'+t+'([^a-z]|$)').test(h); // "lt","no","cm" kelime olarak
+  if(h.includes(t)) return true;
+  // basit ek düşürme: poşetleri → poset
+  for(const suf of ['lari','leri','lar','ler','si','su','i','u']) if(t.length>4&&t.endsWith(suf)&&h.includes(t.slice(0,-suf.length))) return true;
+  return false;
+}
+
+function renderChips(){
+  const s=$('side');
+  s.innerHTML=[{id:'__all',name:'Tümü'},...db.cats].map(c=>{
+    const n=c.id==='__all'?db.items.length:db.items.filter(i=>i.cat===c.id).length;
+    return `<button data-c="${c.id}" class="${c.id===curCat?'act':''}">${esc(c.name)} <small>(${n})</small></button>`;
+  }).join('')+'<button class="ed" data-edit="1">✏️ Kategorileri düzenle</button>';
+  const cc=db.cats.find(c=>c.id===curCat);
+  $('curcat').textContent=cc?'📂 '+cc.name:'';if($('side'))requestAnimationFrame(sizeSide);
+}
+$('side').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.edit){renderCats();$('ovCats').classList.add('show');return;}
+  curCat=b.dataset.c;renderChips();render();window.scrollTo(0,0);
+};
+function sizeSide(){$('side').style.top=document.querySelector('header').offsetHeight+'px';}
+function setSide(on){document.body.classList.toggle('side',on);$('sideBtn').classList.toggle('act',on);try{localStorage.setItem('fiyatSide',on?'1':'0')}catch(e){}sizeSide();}
+$('sideBtn').onclick=()=>setSide(!document.body.classList.contains('side'));
+window.addEventListener('resize',sizeSide);
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtPrice(p){if(!p) return '—'; return /[0-9]$/.test(p)&&!/kdv/i.test(p)?p+' ₺':p}
+function render(){
+  const toks=prepQuery($('q').value), L=$('list');
+  let items=db.items.filter(it=>(curCat==='__all'||it.cat===curCat));
+  if(toks.length){const out=[];items.forEach(it=>{const h=hay(it);if(toks.every(t=>tokMatch(h,t)))out.push(it)});items=out;}
+  if(!items.length){L.innerHTML='<div class="empty">Sonuç yok 🤷<br><small>+ ile yeni ürün ekleyebilirsiniz</small></div>';return;}
+  let html='';
+  db.cats.forEach(c=>{
+    const g=items.filter(i=>i.cat===c.id); if(!g.length) return;
+    html+=`<div class="cat">${esc(c.name)} (${g.length})</div>`;
+    g.forEach(i=>html+=`<div class="it" data-id="${i.id}"><div><div class="n">${esc(i.name)}</div>${i.note?`<div class="nt">${esc(i.note)}</div>`:''}</div><div class="p">${esc(fmtPrice(i.price))}</div></div>`);
+  });
+  const orphan=items.filter(i=>!db.cats.some(c=>c.id===i.cat));
+  orphan.forEach(i=>html+=`<div class="it" data-id="${i.id}"><div class="n">${esc(i.name)}</div><div class="p">${esc(fmtPrice(i.price))}</div></div>`);
+  L.innerHTML=html;
+}
+$('list').onclick=e=>{const d=e.target.closest('.it');if(d)openItem(d.dataset.id)};
+$('q').oninput=render;
+
+// Ürün sheet
+function fillCatSelect(sel){$('fCat').innerHTML=db.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(sel)$('fCat').value=sel;}
+function openItem(id){
+  editId=id;const it=db.items.find(i=>i.id===id);
+  $('itTitle').textContent=it?'Ürünü düzenle':'Yeni ürün';
+  $('fName').value=it?it.name:($('q').value||'');$('fPrice').value=it?it.price:'';$('fNote').value=it?it.note||'':'';
+  fillCatSelect(it?it.cat:(curCat!=='__all'?curCat:db.cats[0]&&db.cats[0].id));
+  $('itDel').style.display=it?'':'none';
+  $('ovItem').classList.add('show');
+  if(it) setTimeout(()=>{$('fPrice').focus();$('fPrice').select()},150); else setTimeout(()=>$('fName').focus(),150);
+}
+$('add').onclick=()=>{ if(!db.cats.length){db.cats.push({id:uid(),name:'Genel'});save();} openItem(null)};
+$('itCancel').onclick=()=>$('ovItem').classList.remove('show');
+$('itSave').onclick=()=>{
+  const name=$('fName').value.trim();if(!name){toast('Ürün adı boş olamaz');return;}
+  const data={name,price:$('fPrice').value.trim(),note:$('fNote').value.trim(),cat:$('fCat').value};
+  const it=db.items.find(i=>i.id===editId);
+  if(it) Object.assign(it,data); else db.items.push({id:uid(),...data});
+  save();render();$('ovItem').classList.remove('show');toast(it?'Güncellendi ✓':'Eklendi ✓');
+};
+$('itDel').onclick=()=>{const it=db.items.find(i=>i.id===editId);if(it&&confirm(`"${it.name}" silinsin mi?`)){db.items=db.items.filter(i=>i.id!==editId);save();render();$('ovItem').classList.remove('show');toast('Silindi');}};
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('show')}));
+
+// Menü
+$('menuBtn').onclick=()=>$('ovMenu').classList.add('show');
+$('mClose').onclick=()=>$('ovMenu').classList.remove('show');
+$('mReset').onclick=()=>{if(confirm('Tüm değişiklikler silinip ilk liste geri yüklensin mi?')){db=parseSeed();save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('İlk liste yüklendi');}};
+// Link ile paylaşım: liste sıkıştırılıp linkin içine konur
+async function packLink(){
+  const slim={c:db.cats.map(c=>[c.id,c.name]),i:db.items.map(i=>[i.cat,i.name,i.price,i.note||''])};
+  const bytes=new TextEncoder().encode(JSON.stringify(slim));
+  const cs=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const buf=new Uint8Array(await new Response(cs).arrayBuffer());
+  let s='';buf.forEach(b=>s+=String.fromCharCode(b));
+  return location.origin+location.pathname+'#d='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function unpackLink(code){
+  const b=atob(code.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);
+  const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const s=JSON.parse(await new Response(ds).text());
+  return {cats:s.c.map(([id,name])=>({id,name})),items:s.i.map(([cat,name,price,note])=>({id:uid(),cat,name,price,note})),updated:Date.now()};
+}
+async function checkIncoming(){
+  const m=location.hash.match(/^#d=(.+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname);
+  try{const d=await unpackLink(m[1]);
+    if(confirm(`📥 Güncel fiyat listesi geldi (${d.items.length} ürün).\nYüklensin mi? Bu telefondaki liste yenisiyle değişecek.`)){db=d;save();curCat='__all';renderChips();render();toast('Liste güncellendi ✓');}
+  }catch(e){alert('Link bozuk görünüyor, tekrar gönderilmesini isteyin.');}
+}
+window.addEventListener('hashchange',checkIncoming);
+
+$('mShare').onclick=async()=>{
+  $('ovMenu').classList.remove('show');
+  try{
+    const url=await packLink(),d=new Date();
+    const text=`📋 Güncel fiyat listesi (${d.toLocaleDateString('tr-TR')}) – yüklemek için dokun:`;
+    if(navigator.share){try{await navigator.share({text:text+'\n'+url});return;}catch(e){if(e.name==='AbortError')return;}}
+    await navigator.clipboard.writeText(text+'\n'+url);toast('Link kopyalandı, WhatsApp\'a yapıştırın');
+  }catch(e){shareFile();}
+};
+$('mShareFile').onclick=()=>shareFile();
+async function shareFile(){
+  const blob=new Blob([JSON.stringify(db)],{type:'application/json'});
+  const d=new Date(),name=`fiyat-listesi-${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}.json`;
+  const file=new File([blob],name,{type:'application/json'});
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fiyat listesi'});return;} }catch(e){if(e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('Dosya indirildi');
+}
+$('mImport').onclick=()=>$('file').click();
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.items||!d.cats)throw 0;
+    if(confirm(`${d.items.length} ürünlük liste yüklensin mi? Bu telefondaki liste değiştirilecek.`)){db=d;save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('Liste yüklendi ✓');}
+  }catch(_){alert('Bu dosya fiyat listesi değil.');}};
+  r.readAsText(f);e.target.value='';
+};
+
+// Kategoriler
+function renderCats(){
+  $('catRows').innerHTML=db.cats.map(c=>`<div class="mrow"><input data-id="${c.id}" value="${esc(c.name)}"><button data-del="${c.id}">Sil</button></div>`).join('');
+}
+$('mCats').onclick=()=>{$('ovMenu').classList.remove('show');renderCats();$('ovCats').classList.add('show')};
+$('catRows').oninput=e=>{const c=db.cats.find(c=>c.id===e.target.dataset.id);if(c){c.name=e.target.value;save();}};
+$('catRows').onclick=e=>{
+  const id=e.target.dataset.del;if(!id)return;const c=db.cats.find(c=>c.id===id);
+  const n=db.items.filter(i=>i.cat===id).length;
+  if(!confirm(`"${c.name}" silinsin mi?${n?` İçindeki ${n} ürün "Diğer"e taşınacak.`:''}`))return;
+  db.cats=db.cats.filter(c=>c.id!==id);
+  if(n){let o=db.cats.find(c=>c.name==='Diğer');if(!o){o={id:uid(),name:'Diğer'};db.cats.push(o);}db.items.forEach(i=>{if(i.cat===id)i.cat=o.id});}
+  if(curCat===id)curCat='__all';save();renderCats();
+};
+$('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;db.cats.push({id:uid(),name:n});$('newCat').value='';save();renderCats();};
+$('catClose').onclick=()=>{$('ovCats').classList.remove('show');renderChips();render();};
+
+// Sesli arama
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+$('mic').onclick=()=>{
+  if(!SR){alert('Bu tarayıcı sesli aramayı desteklemiyor. Android\'de Chrome ile açın.');return;}
+  if(rec){rec.stop();return;}
+  rec=new SR();rec.lang='tr-TR';rec.interimResults=true;rec.maxAlternatives=1;
+  $('mic').classList.add('on');
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('q').value=t;curCat='__all';renderChips();render();};
+  rec.onerror=e=>{if(e.error==='not-allowed')alert('Mikrofon izni verilmedi. Tarayıcı ayarlarından izin verin.');else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Ses anlaşılamadı');};
+  rec.onend=()=>{$('mic').classList.remove('on');rec=null;};
+  try{rec.start()}catch(_){$('mic').classList.remove('on');rec=null;}
+};
+
+load();renderChips();render();
+let sideOn=false;try{sideOn=localStorage.getItem('fiyatSide')==='1'}catch(e){}
+setSide(sideOn);checkIncoming();
+</script>
+</body>
+</html>
