@@ -54,6 +54,19 @@
   .mrow button{border:0;border-radius:10px;padding:10px 12px;background:#fee2e2;color:var(--red);font-size:15px}
   .menu button{display:block;width:100%;text-align:left;margin-bottom:8px}
   .hint{font-size:13px;color:var(--mut);margin-top:6px}
+  .th{flex:none;width:56px;height:56px;border-radius:10px;object-fit:cover;background:#f3f4f6;border:1px solid #e5e7eb}
+  .th.no{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#9ca3af;line-height:1.1}
+  .it .mid{flex:1;min-width:0}
+  .imgbox{display:flex;gap:10px;align-items:center}
+  .imgbox .th{width:84px;height:84px}
+  .imgbox button{flex:none;border:0;border-radius:10px;padding:10px 12px;font-size:14px;background:#dbeafe;color:#1d4ed8}
+  .imgbox button.rm{background:#fee2e2;color:var(--red)}
+  #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+  #lb.show{display:flex}
+  #lb img{max-width:100%;max-height:78vh;border-radius:8px}
+  #lb .cap{color:#fff;margin-top:12px;text-align:center;font-size:18px}
+  #lb .cap b{color:#93c5fd;font-size:22px}
+  #lb .x{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:22px}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:.3s;pointer-events:none;z-index:30}
   .toast.show{opacity:.95}
 </style>
@@ -78,6 +91,9 @@
   <label>Fiyat</label><input id="fPrice" placeholder="örn: 250 veya 290+KDV">
   <label>Not (isteğe bağlı)</label><input id="fNote" placeholder="örn: tane 3, koli 750">
   <label>Kategori</label><select id="fCat"></select>
+  <label>Görsel</label>
+  <div class="imgbox"><div id="fImgPrev"></div><button id="fImgPick">📷 Fotoğraf ekle</button><button id="fImgRm" class="rm">Kaldır</button></div>
+  <input type="file" id="fImgFile" accept="image/*" hidden>
   <div class="row"><button id="itDel" class="del">Sil</button><button id="itCancel">Vazgeç</button><button id="itSave" class="pri">Kaydet</button></div>
 </div></div>
 
@@ -86,10 +102,10 @@
   <h2>Ayarlar</h2>
   <button class="btn" id="mCats">🗂️ Kategorileri düzenle</button>
   <button class="btn pri" id="mShare">📤 Güncel listeyi gönder (link)</button>
-  <button class="btn" id="mShareFile">📄 Dosya olarak gönder</button>
+  <button class="btn" id="mShareFile">📄 Görsellerle birlikte gönder (dosya)</button>
   <button class="btn" id="mImport">📥 Dosyadan liste yükle</button>
   <button class="btn" id="mReset">↩️ Fabrika listesine dön</button>
-  <p class="hint">Değişiklikler bu telefonda saklanır. Fiyatları değiştirdikten sonra “Güncel listeyi gönder” ile linki WhatsApp grubuna atın. Linke dokunan herkesin listesi güncellenir.</p>
+  <p class="hint">Değişiklikler bu telefonda saklanır. Fiyatları değiştirdikten sonra “Güncel listeyi gönder” ile linki WhatsApp grubuna atın. Linke dokunan herkesin listesi güncellenir. Görseller linkle gitmez; görsel eklendiyse “Görsellerle birlikte gönder” ile dosya atın.</p>
   <div class="row"><button id="mClose">Kapat</button></div>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </div></div>
@@ -104,6 +120,7 @@
 </div></div>
 
 <div class="toast" id="toast"></div>
+<div id="lb"><button class="x">✕</button><img id="lbImg" alt=""><div class="cap" id="lbCap"></div></div>
 
 <script>
 const SEED = `
@@ -402,6 +419,20 @@ Gelin duvağı | 250
 `;
 
 const KEY='fiyatListesi_v1';
+// Görseller IndexedDB'de: {id:{f:büyük,t:küçük}}
+let IMG={},idb=null;
+function idbOpen(){return new Promise(r=>{try{const q=indexedDB.open('fiyatImg',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>{idb=q.result;r()};q.onerror=()=>r();}catch(e){r()}})}
+function tx(mode){return idb.transaction('img',mode).objectStore('img');}
+function imgLoadAll(){return new Promise(r=>{if(!idb)return r();const st=tx('readonly'),out={};const c=st.openCursor();c.onsuccess=()=>{const k=c.result;if(k){out[k.key]=k.value;k.continue();}else{IMG=out;r();}};c.onerror=()=>r();})}
+function imgPut(id,v){IMG[id]=v;if(idb)tx('readwrite').put(v,id);}
+function imgDel(id){delete IMG[id];if(idb)tx('readwrite').delete(id);}
+function imgClear(){IMG={};if(idb)tx('readwrite').clear();}
+// Liste değişince görselleri ürün adına göre yeni kimliklere taşı
+function remapImgs(newDb){
+  const byName={};db.items.forEach(i=>{if(IMG[i.id])byName[norm(i.name)]=IMG[i.id]});
+  const keep={};newDb.items.forEach(i=>{const v=IMG[i.id]||byName[norm(i.name)];if(v)keep[i.id]=v;});
+  imgClear();Object.entries(keep).forEach(([k,v])=>imgPut(k,v));
+}
 let db, curCat='__all', editId=null;
 const $=s=>document.getElementById(s);
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -468,6 +499,13 @@ $('sideBtn').onclick=()=>setSide(!document.body.classList.contains('side'));
 window.addEventListener('resize',sizeSide);
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmtPrice(p){if(!p) return '—'; return /[0-9]$/.test(p)&&!/kdv/i.test(p)?p+' ₺':p}
+function thumbHtml(id,big){
+  const im=IMG[id];
+  return im?`<img class="th" data-zoom="${id}" src="${im.t}" alt="">`:`<div class="th no">Görsel<br>yok</div>`;
+}
+function rowHtml(i){
+  return `<div class="it" data-id="${i.id}">${thumbHtml(i.id)}<div class="mid"><div class="n">${esc(i.name)}</div>${i.note?`<div class="nt">${esc(i.note)}</div>`:''}</div><div class="p">${esc(fmtPrice(i.price))}</div></div>`;
+}
 function render(){
   const toks=prepQuery($('q').value), L=$('list');
   let items=db.items.filter(it=>(curCat==='__all'||it.cat===curCat));
@@ -477,13 +515,23 @@ function render(){
   db.cats.forEach(c=>{
     const g=items.filter(i=>i.cat===c.id); if(!g.length) return;
     html+=`<div class="cat">${esc(c.name)} (${g.length})</div>`;
-    g.forEach(i=>html+=`<div class="it" data-id="${i.id}"><div><div class="n">${esc(i.name)}</div>${i.note?`<div class="nt">${esc(i.note)}</div>`:''}</div><div class="p">${esc(fmtPrice(i.price))}</div></div>`);
+    g.forEach(i=>html+=rowHtml(i));
   });
   const orphan=items.filter(i=>!db.cats.some(c=>c.id===i.cat));
-  orphan.forEach(i=>html+=`<div class="it" data-id="${i.id}"><div class="n">${esc(i.name)}</div><div class="p">${esc(fmtPrice(i.price))}</div></div>`);
+  orphan.forEach(i=>html+=rowHtml(i));
   L.innerHTML=html;
 }
-$('list').onclick=e=>{const d=e.target.closest('.it');if(d)openItem(d.dataset.id)};
+$('list').onclick=e=>{
+  const z=e.target.closest('[data-zoom]');if(z){showBig(z.dataset.zoom);return;}
+  const d=e.target.closest('.it');if(d)openItem(d.dataset.id)};
+function showBig(id){
+  const it=db.items.find(i=>i.id===id),im=IMG[id];if(!im)return;
+  $('lbImg').src=im.f;$('lbCap').innerHTML=it?`${esc(it.name)}<br><b>${esc(fmtPrice(it.price))}</b>`:'';
+  $('lb').classList.add('show');history.pushState({lb:1},'');
+}
+function hideBig(){if($('lb').classList.contains('show')){$('lb').classList.remove('show');}}
+$('lb').onclick=()=>{hideBig();if(history.state&&history.state.lb)history.back();};
+window.addEventListener('popstate',hideBig);
 $('q').oninput=render;
 
 // Ürün sheet
@@ -494,28 +542,45 @@ function openItem(id){
   $('fName').value=it?it.name:($('q').value||'');$('fPrice').value=it?it.price:'';$('fNote').value=it?it.note||'':'';
   fillCatSelect(it?it.cat:(curCat!=='__all'?curCat:db.cats[0]&&db.cats[0].id));
   $('itDel').style.display=it?'':'none';
+  pendImg=undefined;showPrev(id&&IMG[id]?IMG[id]:null);
   $('ovItem').classList.add('show');
   if(it) setTimeout(()=>{$('fPrice').focus();$('fPrice').select()},150); else setTimeout(()=>$('fName').focus(),150);
 }
+let pendImg; // undefined=değişmedi, null=kaldır, obj=yeni
+function showPrev(im){$('fImgPrev').innerHTML=im?`<img class="th" src="${im.t}">`:'<div class="th no">Görsel<br>yok</div>';$('fImgRm').style.display=im?'':'none';$('fImgPick').textContent=im?'📷 Değiştir':'📷 Fotoğraf ekle';}
+$('fImgPick').onclick=()=>$('fImgFile').click();
+$('fImgRm').onclick=()=>{pendImg=null;showPrev(null);};
+$('fImgFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{pendImg={f:await shrink(f,1000,.8),t:await shrink(f,160,.7)};showPrev(pendImg);}catch(_){alert('Fotoğraf okunamadı.');}
+};
+function shrink(file,max,q){return new Promise((res,rej)=>{
+  const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{let w=im.naturalWidth,hh=im.naturalHeight,s=Math.min(1,max/Math.max(w,hh));
+    const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(hh*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q));};
+  im.onerror=rej;im.src=u;});}
 $('add').onclick=()=>{ if(!db.cats.length){db.cats.push({id:uid(),name:'Genel'});save();} openItem(null)};
 $('itCancel').onclick=()=>$('ovItem').classList.remove('show');
 $('itSave').onclick=()=>{
   const name=$('fName').value.trim();if(!name){toast('Ürün adı boş olamaz');return;}
   const data={name,price:$('fPrice').value.trim(),note:$('fNote').value.trim(),cat:$('fCat').value};
   const it=db.items.find(i=>i.id===editId);
-  if(it) Object.assign(it,data); else db.items.push({id:uid(),...data});
+  let id=editId;
+  if(it) Object.assign(it,data); else {id=uid();db.items.push({id,...data});}
+  if(pendImg===null) imgDel(id); else if(pendImg) imgPut(id,pendImg);
   save();render();$('ovItem').classList.remove('show');toast(it?'Güncellendi ✓':'Eklendi ✓');
 };
-$('itDel').onclick=()=>{const it=db.items.find(i=>i.id===editId);if(it&&confirm(`"${it.name}" silinsin mi?`)){db.items=db.items.filter(i=>i.id!==editId);save();render();$('ovItem').classList.remove('show');toast('Silindi');}};
+$('itDel').onclick=()=>{const it=db.items.find(i=>i.id===editId);if(it&&confirm(`"${it.name}" silinsin mi?`)){db.items=db.items.filter(i=>i.id!==editId);imgDel(editId);save();render();$('ovItem').classList.remove('show');toast('Silindi');}};
 document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('show')}));
 
 // Menü
 $('menuBtn').onclick=()=>$('ovMenu').classList.add('show');
 $('mClose').onclick=()=>$('ovMenu').classList.remove('show');
-$('mReset').onclick=()=>{if(confirm('Tüm değişiklikler silinip ilk liste geri yüklensin mi?')){db=parseSeed();save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('İlk liste yüklendi');}};
+$('mReset').onclick=()=>{if(confirm('Tüm değişiklikler silinip ilk liste geri yüklensin mi?')){const nd=parseSeed();remapImgs(nd);db=nd;save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('İlk liste yüklendi');}};
 // Link ile paylaşım: liste sıkıştırılıp linkin içine konur
 async function packLink(){
-  const slim={c:db.cats.map(c=>[c.id,c.name]),i:db.items.map(i=>[i.cat,i.name,i.price,i.note||''])};
+  const slim={c:db.cats.map(c=>[c.id,c.name]),i:db.items.map(i=>[i.cat,i.name,i.price,i.note||'',i.id])};
   const bytes=new TextEncoder().encode(JSON.stringify(slim));
   const cs=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   const buf=new Uint8Array(await new Response(cs).arrayBuffer());
@@ -526,13 +591,13 @@ async function unpackLink(code){
   const b=atob(code.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);
   const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const s=JSON.parse(await new Response(ds).text());
-  return {cats:s.c.map(([id,name])=>({id,name})),items:s.i.map(([cat,name,price,note])=>({id:uid(),cat,name,price,note})),updated:Date.now()};
+  return {cats:s.c.map(([id,name])=>({id,name})),items:s.i.map(([cat,name,price,note,id])=>({id:id||uid(),cat,name,price,note})),updated:Date.now()};
 }
 async function checkIncoming(){
   const m=location.hash.match(/^#d=(.+)$/);if(!m)return;
   history.replaceState(null,'',location.pathname);
   try{const d=await unpackLink(m[1]);
-    if(confirm(`📥 Güncel fiyat listesi geldi (${d.items.length} ürün).\nYüklensin mi? Bu telefondaki liste yenisiyle değişecek.`)){db=d;save();curCat='__all';renderChips();render();toast('Liste güncellendi ✓');}
+    if(confirm(`📥 Güncel fiyat listesi geldi (${d.items.length} ürün).\nYüklensin mi? Bu telefondaki liste yenisiyle değişecek.`)){remapImgs(d);db=d;save();curCat='__all';renderChips();render();toast('Liste güncellendi ✓');}
   }catch(e){alert('Link bozuk görünüyor, tekrar gönderilmesini isteyin.');}
 }
 window.addEventListener('hashchange',checkIncoming);
@@ -548,7 +613,7 @@ $('mShare').onclick=async()=>{
 };
 $('mShareFile').onclick=()=>shareFile();
 async function shareFile(){
-  const blob=new Blob([JSON.stringify(db)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({...db,images:IMG})],{type:'application/json'});
   const d=new Date(),name=`fiyat-listesi-${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}.json`;
   const file=new File([blob],name,{type:'application/json'});
   try{ if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fiyat listesi'});return;} }catch(e){if(e.name==='AbortError')return;}
@@ -558,7 +623,7 @@ $('mImport').onclick=()=>$('file').click();
 $('file').onchange=e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.items||!d.cats)throw 0;
-    if(confirm(`${d.items.length} ürünlük liste yüklensin mi? Bu telefondaki liste değiştirilecek.`)){db=d;save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('Liste yüklendi ✓');}
+    if(confirm(`${d.items.length} ürünlük liste yüklensin mi? Bu telefondaki liste değiştirilecek.`)){const im=d.images;delete d.images;remapImgs(d);if(im)Object.entries(im).forEach(([k,v])=>{if(v&&v.f&&v.t)imgPut(k,v)});db=d;save();curCat='__all';renderChips();render();$('ovMenu').classList.remove('show');toast('Liste yüklendi ✓');}
   }catch(_){alert('Bu dosya fiyat listesi değil.');}};
   r.readAsText(f);e.target.value='';
 };
@@ -594,8 +659,9 @@ $('mic').onclick=()=>{
 };
 
 load();renderChips();render();
+idbOpen().then(imgLoadAll).then(()=>{render();checkIncoming();});
 let sideOn=false;try{sideOn=localStorage.getItem('fiyatSide')==='1'}catch(e){}
-setSide(sideOn);checkIncoming();
+setSide(sideOn);
 </script>
 </body>
 </html>
